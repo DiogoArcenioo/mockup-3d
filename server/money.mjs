@@ -71,16 +71,16 @@ export function registerMoney(app, pool) {
       coalesce(sum(amount_cents) FILTER(WHERE occurred_at BETWEEN $1::date AND $2::date AND amount_cents>0),0) income,
       coalesce(-sum(amount_cents) FILTER(WHERE occurred_at BETWEEN $1::date AND $2::date AND amount_cents<0),0) outgoing FROM forma_finance.cashbook`);
     const byKind = await one(`SELECT kind,sum(amount_cents) total,count(*) count FROM forma_finance.cashbook WHERE occurred_at BETWEEN $1::date AND $2::date GROUP BY kind`);
-    const [sales] = await one(`WITH o AS (SELECT total_cents,list_total_cents,on_credit FROM forma_finance.sale_orders WHERE sold_at BETWEEN $1::date AND $2::date
-        UNION ALL SELECT total_cents,total_cents,false FROM forma_finance.sales WHERE order_id IS NULL AND sold_at BETWEEN $1::date AND $2::date)
+    const [sales] = await one(`WITH o AS (SELECT total_cents,list_total_cents,on_credit FROM forma_finance.sale_orders WHERE cancelled_at IS NULL AND sold_at BETWEEN $1::date AND $2::date
+        UNION ALL SELECT total_cents,total_cents,false FROM forma_finance.sales WHERE order_id IS NULL AND cancelled_at IS NULL AND sold_at BETWEEN $1::date AND $2::date)
       SELECT count(*) count,coalesce(sum(total_cents),0) total,coalesce(sum(greatest(list_total_cents-total_cents,0)),0) discounts,coalesce(sum(total_cents) FILTER(WHERE on_credit),0) credit FROM o`);
     const [profit] = await one(`SELECT coalesce(sum(total_cents-round(unit_cost*quantity*100)) FILTER(WHERE unit_cost IS NOT NULL),0) profit,count(*) FILTER(WHERE unit_cost IS NULL) without_cost,
-      coalesce(sum(round(unit_cost*quantity*100)) FILTER(WHERE unit_cost IS NOT NULL),0) cost FROM forma_finance.sales WHERE sold_at BETWEEN $1::date AND $2::date`);
-    const products = await one(`SELECT product_name name,product_color color,sum(quantity) quantity,sum(total_cents) total FROM forma_finance.sales WHERE sold_at BETWEEN $1::date AND $2::date GROUP BY 1,2 ORDER BY 4 DESC,3 DESC LIMIT 8`);
-    const sellers = await one(`SELECT coalesce(nullif(seller_name,''),'Não informado') name,count(*) count,sum(total_cents) total FROM forma_finance.sale_orders WHERE sold_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
-    const payments = await one(`SELECT CASE WHEN on_credit THEN 'credit' WHEN payment_method='' THEN 'none' ELSE payment_method END method,count(*) count,sum(total_cents) total FROM forma_finance.sale_orders WHERE sold_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
-    const expenses = await one(`SELECT coalesce(nullif(category,''),'Outros') name,count(*) count,sum(-amount_cents) total FROM forma_finance.cash_transactions WHERE kind='expense' AND occurred_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
-    const partners = await one(`SELECT recipient_name name,count(*) count,sum(-amount_cents) total FROM forma_finance.cash_transactions WHERE kind='partner_payment' AND occurred_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
+      coalesce(sum(round(unit_cost*quantity*100)) FILTER(WHERE unit_cost IS NOT NULL),0) cost FROM forma_finance.sales WHERE cancelled_at IS NULL AND sold_at BETWEEN $1::date AND $2::date`);
+    const products = await one(`SELECT product_name name,product_color color,sum(quantity) quantity,sum(total_cents) total FROM forma_finance.sales WHERE cancelled_at IS NULL AND sold_at BETWEEN $1::date AND $2::date GROUP BY 1,2 ORDER BY 4 DESC,3 DESC LIMIT 8`);
+    const sellers = await one(`SELECT coalesce(nullif(seller_name,''),'Não informado') name,count(*) count,sum(total_cents) total FROM forma_finance.sale_orders WHERE cancelled_at IS NULL AND sold_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
+    const payments = await one(`SELECT CASE WHEN on_credit THEN 'credit' WHEN payment_method='' THEN 'none' ELSE payment_method END method,count(*) count,sum(total_cents) total FROM forma_finance.sale_orders WHERE cancelled_at IS NULL AND sold_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
+    const expenses = await one(`SELECT coalesce(nullif(category,''),'Outros') name,count(*) count,sum(-amount_cents) total FROM forma_finance.cash_transactions WHERE cancelled_at IS NULL AND kind='expense' AND occurred_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
+    const partners = await one(`SELECT recipient_name name,count(*) count,sum(-amount_cents) total FROM forma_finance.cash_transactions WHERE cancelled_at IS NULL AND kind='partner_payment' AND occurred_at BETWEEN $1::date AND $2::date GROUP BY 1 ORDER BY 3 DESC`);
     const [receivable] = await one("SELECT coalesce(sum(total_cents),0) total,count(*) count FROM forma_finance.debtors WHERE status='open'", []);
     const n = v => Number(v);
     const rows = list => list.map(r => ({ ...r, count: r.count === undefined ? undefined : n(r.count), total: n(r.total), quantity: r.quantity === undefined ? undefined : n(r.quantity) }));
@@ -138,12 +138,26 @@ function describeGroup(group) {
 function describe(r) {
   const d = r.after_data || r.before_data || {}, b = r.before_data || {}, op = r.operation;
   switch (r.entity) {
-    case 'sale_orders': return op === 'INSERT' ? { type: 'sale', title: d.on_credit ? 'Venda para devedor' : 'Venda', detail: `${d.customer} · ${d.summary}`, amountCents: Number(d.total_cents), pending: Boolean(d.on_credit) } : null;
+    case 'sale_orders': {
+      if (op === 'INSERT') return { type: 'sale', title: d.on_credit ? 'Venda para devedor' : 'Venda', detail: `${d.customer} · ${d.summary}`, amountCents: Number(d.total_cents), pending: Boolean(d.on_credit) };
+      if (op !== 'UPDATE') return null;
+      if (d.cancelled_at && !b.cancelled_at) return { type: 'sale', title: 'Venda cancelada', detail: `${d.customer || 'Cliente não informado'} · ${d.summary}${d.cancel_reason ? ' · ' + d.cancel_reason : ''}`, amountCents: -Number(d.total_cents) };
+      if (d.updated_at !== b.updated_at) return { type: 'sale', title: 'Venda alterada', detail: `${d.customer} · ${d.summary}${Number(b.total_cents) !== Number(d.total_cents) ? ` · ${brl(b.total_cents)} → ${brl(d.total_cents)}` : ''}` };
+      return null;
+    }
     case 'sales': return op === 'INSERT' && !d.order_id ? { type: 'sale', title: 'Venda', detail: `${d.customer ? d.customer + ' · ' : ''}${d.product_name}`, amountCents: Number(d.total_cents) } : null;
-    case 'entries': return op === 'INSERT' ? { type: 'stock', title: 'Compra de produto', detail: `${d.product_name} · +${qty(d.quantity ?? d.package_count * d.units_per_package)}`, amountCents: -Number(d.total_cents) } : null;
+    case 'entries': {
+      if (op === 'INSERT') return { type: 'stock', title: 'Compra de produto', detail: `${d.product_name} · +${qty(d.quantity ?? d.package_count * d.units_per_package)}`, amountCents: -Number(d.total_cents) };
+      if (op !== 'UPDATE') return null;
+      if (d.cancelled_at && !b.cancelled_at) return { type: 'stock', title: 'Compra cancelada', detail: `${d.product_name} · −${qty(d.quantity)}${d.cancel_reason ? ' · ' + d.cancel_reason : ''}`, amountCents: Number(d.total_cents) };
+      if (d.updated_at !== b.updated_at) return { type: 'stock', title: 'Compra alterada', detail: `${d.product_name} · ${qty(d.quantity)} por ${brl(d.total_cents)}` };
+      return null;
+    }
     case 'cash_transactions': {
-      if (op !== 'INSERT') return null;
       const amount = Number(d.amount_cents);
+      if (op === 'UPDATE' && d.cancelled_at && !b.cancelled_at) return { type: 'money', title: 'Lançamento cancelado', detail: `${d.description}${d.cancel_reason ? ' · ' + d.cancel_reason : ''}`, amountCents: -amount };
+      if (op === 'UPDATE' && d.updated_at !== b.updated_at) return { type: 'money', title: 'Lançamento alterado', detail: `${d.description}${Number(b.amount_cents) !== amount ? ` · ${brl(Math.abs(b.amount_cents))} → ${brl(Math.abs(amount))}` : ''}` };
+      if (op !== 'INSERT') return null;
       if (d.kind === 'adjustment') return { type: 'money', title: amount > 0 ? 'Saldo adicionado' : 'Saldo removido', detail: d.description, amountCents: amount };
       const detail = d.kind === 'partner_payment' ? d.recipient_name : `${d.description}${d.category ? ' · ' + d.category : ''}`;
       return { type: 'money', title: kindLabels[d.kind] || 'Lançamento', detail, amountCents: amount };
@@ -151,7 +165,9 @@ function describe(r) {
     case 'debtors': {
       if (op === 'INSERT') return { type: 'money', title: 'Devedor cadastrado', detail: d.name, amountCents: Number(d.total_cents), pending: true };
       if (op === 'UPDATE' && b.status === 'open' && d.status === 'paid') return { type: 'money', title: 'Devedor pagou', detail: d.name, amountCents: Number(d.total_cents) };
-      if (op === 'UPDATE' && d.status === 'cancelled') return { type: 'money', title: 'Devedor removido', detail: d.name };
+      if (op === 'UPDATE' && b.status !== 'cancelled' && d.status === 'cancelled') return { type: 'money', title: 'Devedor removido', detail: d.name };
+      if (op === 'UPDATE' && b.status === 'paid' && d.status === 'open') return { type: 'money', title: 'Recebimento desfeito', detail: d.name, amountCents: -Number(d.total_cents) };
+      if (op === 'UPDATE' && d.updated_at !== b.updated_at) return { type: 'money', title: 'Devedor alterado', detail: `${d.name} · ${brl(d.total_cents)}` };
       return null;
     }
     case 'products': {

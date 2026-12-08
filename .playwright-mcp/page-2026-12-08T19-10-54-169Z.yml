@@ -1,0 +1,44 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - region "Bem-vindo ao Infinity" [ref=e3]:
+      - generic [ref=e4]:
+        - text: "Infinity"
+        - generic [ref=e5]: .
+        - generic [ref=e6]: GESTÃO DA LOJA
+      - generic [ref=e7]:
+        - generic [ref=e8]: O SEU PRÓXIMO PASSO COMEÇA AQUI
+        - heading "Sua criatividade. Seu negócio. Sem limites." [level=1] [ref=e10]: Sua criatividade.Seu negócio.Sem limites.
+        - paragraph [ref=e11]: Menos complicação na gestão.Mais espaço para criar e vender.
+        - img [aria-hidden] [ref=e12]:
+          - generic [ref=e15]: CREATE
+          - generic [ref=e22]:
+            - generic [ref=e28]: make
+            - generic [ref=e29]: it yours.
+        - generic [ref=e40]:
+          - generic [ref=e41]: CANECAS
+          - generic [ref=e43]: CAMISETAS
+          - generic [ref=e45]: CAPINHAS
+      - generic [ref=e46]: FEITO PARA QUEM FAZ ACONTECER.
+    - generic [ref=e50]:
+      - generic [ref=e51]:
+        - generic [ref=e58]: BOM TER VOCÊ POR AQUI
+        - heading "Um novo dia. Infinitas possibilidades." [level=2] [ref=e59]: Um novo dia.Infinitas possibilidades.
+        - paragraph [ref=e60]: Entre para cuidar da sua loja.
+        - generic [ref=e61]:
+          - generic [ref=e62]: Usuário
+          - textbox "Usuário" [ref=e67]:
+            - /placeholder: Seu usuário
+          - generic [ref=e68]: Senha
+          - generic [ref=e69]:
+            - textbox "Senha" [ref=e73]:
+              - /placeholder: Sua senha
+            - button "Mostrar senha" [ref=e74] [cursor=pointer]
+          - generic [ref=e78] [cursor=pointer]:
+            - checkbox "Manter conectado neste dispositivo" [ref=e79]
+            - generic [ref=e80]: Manter conectado neste dispositivo
+          - button "Entrar na minha loja" [ref=e81] [cursor=pointer]
+        - paragraph [ref=e89]: Seu acesso é criado pelo administrador.Precisa de ajuda? Fale com o responsável pela loja.
+      - generic [ref=e90]:
+        - generic [ref=e91]: Infinity © 2026
+        - generic [ref=e92]: Um passo de cada vez. Sempre em frente.
+  - button "Open Next.js Dev Tools" [ref=e98] [cursor=pointer]

@@ -6,9 +6,10 @@ import { validateProductPhoto } from './product-photo.mjs';
 import { actorPool, actors } from './actor-pool.mjs';
 import { registerCashbook } from './cashbook.mjs';
 import { registerMoney } from './money.mjs';
+import { registerAdmin } from './admin.mjs';
 
 const equal = (a, b) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
-const productSelect = `SELECT p.*, photo.version AS photo_version, color.name AS color_name, brand.name AS brand_name, COALESCE(s.stock,0) AS stock, COALESCE(ss.size_stock,'{}'::jsonb) AS size_stock, COALESCE(b.total_cents,0) AS purchase_total_cents,
+export const productSelect = `SELECT p.*, photo.version AS photo_version, color.name AS color_name, brand.name AS brand_name, COALESCE(s.stock,0) AS stock, COALESCE(ss.size_stock,'{}'::jsonb) AS size_stock, COALESCE(b.total_cents,0) AS purchase_total_cents,
   COALESCE(b.quantity,0) AS purchased_quantity, b.total_cents::numeric / NULLIF(b.quantity,0) / 100 AS average_cost,
   latest.unit_cost AS last_cost, latest.purchased_at::text AS last_purchase_date,
   (b.quantity IS NOT NULL) AS has_entries
@@ -17,35 +18,39 @@ const productSelect = `SELECT p.*, photo.version AS photo_version, color.name AS
   LEFT JOIN forma_finance.product_colors color ON color.id=p.color_id
   LEFT JOIN forma_finance.product_brands brand ON brand.id=p.brand_id
   LEFT JOIN (SELECT product_id,sum(quantity) stock FROM forma_finance.stock_movements GROUP BY product_id) s ON s.product_id=p.id
-  LEFT JOIN (SELECT product_id,sum(total_cents) total_cents,sum(quantity) quantity FROM forma_finance.entries GROUP BY product_id) b ON b.product_id=p.id
+  LEFT JOIN (SELECT product_id,sum(total_cents) total_cents,sum(quantity) quantity FROM forma_finance.entries WHERE cancelled_at IS NULL GROUP BY product_id) b ON b.product_id=p.id
   LEFT JOIN LATERAL (SELECT jsonb_object_agg(coalesce(size,''),q) size_stock FROM (SELECT size,sum(quantity) q FROM forma_finance.stock_movements WHERE product_id=p.id GROUP BY size HAVING sum(quantity)<>0) x) ss ON true
-  LEFT JOIN LATERAL (SELECT unit_cost,purchased_at FROM forma_finance.entries WHERE product_id=p.id ORDER BY purchased_at DESC,created_at DESC,id DESC LIMIT 1) latest ON true`;
-const mapProduct = p => ({ id:p.id, name:p.name, type:p.type, unit:p.unit, category:p.category, colorId:p.color_id, colorName:p.color_name, brandId:p.brand_id, brandName:p.brand_name, photoUrl:p.photo_version?`/api/products/${p.id}/photo?v=${p.photo_version}`:null, minStock:Number(p.min_stock), notes:p.notes, stock:Number(p.stock), purchaseTotalCents:Number(p.purchase_total_cents), purchasedQuantity:Number(p.purchased_quantity), averageCost:p.average_cost === null ? null : Number(p.average_cost), lastCost:p.last_cost === null ? null : Number(p.last_cost), lastPurchaseDate:p.last_purchase_date, hasEntries:p.has_entries, salePriceCents:p.sale_price_cents == null ? null : Number(p.sale_price_cents), costPrice:p.cost_price == null ? null : Number(p.cost_price), sizes:p.sizes||[], sizeStock:Object.fromEntries(Object.entries(p.size_stock||{}).map(([k,v])=>[k,Number(v)])) });
-const mapEntry = e => ({ id:e.id, productId:e.product_id, productName:e.product_name, productType:e.product_type, productCategory:e.product_category, productColor:e.product_color, productBrand:e.product_brand, unit:e.unit, purchasedAt:e.purchased_at_text, packaging:e.packaging, packageCount:e.package_count, unitsPerPackage:Number(e.units_per_package), quantity:Number(e.quantity), totalCents:Number(e.total_cents), unitCost:Number(e.unit_cost), supplier:e.supplier, notes:e.notes, createdAt:e.created_at });
-const entrySelect = `SELECT *, purchased_at::text AS purchased_at_text FROM forma_finance.entries`;
+  LEFT JOIN LATERAL (SELECT unit_cost,purchased_at FROM forma_finance.entries WHERE product_id=p.id AND cancelled_at IS NULL ORDER BY purchased_at DESC,created_at DESC,id DESC LIMIT 1) latest ON true`;
+export const mapProduct = p => ({ id:p.id, name:p.name, type:p.type, unit:p.unit, category:p.category, colorId:p.color_id, colorName:p.color_name, brandId:p.brand_id, brandName:p.brand_name, photoUrl:p.photo_version?`/api/products/${p.id}/photo?v=${p.photo_version}`:null, minStock:Number(p.min_stock), notes:p.notes, stock:Number(p.stock), purchaseTotalCents:Number(p.purchase_total_cents), purchasedQuantity:Number(p.purchased_quantity), averageCost:p.average_cost === null ? null : Number(p.average_cost), lastCost:p.last_cost === null ? null : Number(p.last_cost), lastPurchaseDate:p.last_purchase_date, hasEntries:p.has_entries, salePriceCents:p.sale_price_cents == null ? null : Number(p.sale_price_cents), costPrice:p.cost_price == null ? null : Number(p.cost_price), sizes:p.sizes||[], sizeStock:Object.fromEntries(Object.entries(p.size_stock||{}).map(([k,v])=>[k,Number(v)])) });
+export const mapEntry = e => ({ id:e.id, productId:e.product_id, productName:e.product_name, productType:e.product_type, productCategory:e.product_category, productColor:e.product_color, productBrand:e.product_brand, unit:e.unit, purchasedAt:e.purchased_at_text, packaging:e.packaging, packageCount:e.package_count, unitsPerPackage:Number(e.units_per_package), quantity:Number(e.quantity), totalCents:Number(e.total_cents), unitCost:Number(e.unit_cost), supplier:e.supplier, notes:e.notes, createdAt:e.created_at, size:e.size ?? null, updatedAt:e.updated_at ?? null, cancelledAt:e.cancelled_at ?? null, cancelledBy:e.cancelled_by_name ?? null, cancelReason:e.cancel_reason ?? '' });
+export const entrySelect = `SELECT *, purchased_at::text AS purchased_at_text FROM forma_finance.entries`;
 const saleSelect = `SELECT *,sold_at::text AS sold_at_text FROM forma_finance.sales`;
 const mapSale = s => ({id:s.id,productId:s.product_id,productName:s.product_name,productType:s.product_type,productCategory:s.product_category,productColor:s.product_color,productBrand:s.product_brand,unit:s.unit,soldAt:s.sold_at_text,quantity:Number(s.quantity),totalCents:Number(s.total_cents),unitPrice:Number(s.total_cents)/100/Number(s.quantity),customer:s.customer,notes:s.notes,createdAt:s.created_at});
 const movementsSelect = `SELECT id,product_id,product_name,product_type,product_category,product_color,product_brand,unit,
-  purchased_at AS occurred_at,quantity,total_cents,unit_cost,packaging,package_count,units_per_package,supplier AS counterparty,notes,created_at,'purchase' AS kind FROM forma_finance.entries
+  purchased_at AS occurred_at,quantity,total_cents,unit_cost,packaging,package_count,units_per_package,supplier AS counterparty,notes,created_at,'purchase' AS kind FROM forma_finance.entries WHERE cancelled_at IS NULL
   UNION ALL SELECT id,product_id,product_name,product_type,product_category,product_color,product_brand,unit,
-  sold_at,quantity,total_cents,total_cents::numeric/100/quantity,'unit',1,quantity,customer,notes,created_at,'sale' FROM forma_finance.sales`;
+  sold_at,quantity,total_cents,total_cents::numeric/100/quantity,'unit',1,quantity,customer,notes,created_at,'sale' FROM forma_finance.sales WHERE cancelled_at IS NULL`;
 
 // Vendas antigas (um produto por registro) aparecem como pedidos de um item.
 const ordersSelect = `SELECT * FROM (
   SELECT o.id,o.sold_at::text sold_at,o.customer,o.payment_method,o.notes,o.total_cents,o.list_total_cents,o.seller_name,o.created_at,o.on_credit,(SELECT d.status FROM forma_finance.debtors d WHERE d.order_id=o.id) debtor_status,
-    (SELECT jsonb_agg(jsonb_build_object('productId',s.product_id,'name',s.product_name,'size',s.size,'color',s.product_color,'brand',s.product_brand,'unit',s.unit,'quantity',s.quantity,'totalCents',s.total_cents,'listPriceCents',s.list_price_cents,'unitCost',s.unit_cost) ORDER BY s.created_at,s.id) FROM forma_finance.sales s WHERE s.order_id=o.id) items
+    (SELECT jsonb_agg(jsonb_build_object('productId',s.product_id,'name',s.product_name,'size',s.size,'color',s.product_color,'brand',s.product_brand,'unit',s.unit,'quantity',s.quantity,'totalCents',s.total_cents,'listPriceCents',s.list_price_cents,'unitCost',s.unit_cost) ORDER BY s.created_at,s.id) FROM forma_finance.sales s WHERE s.order_id=o.id) items,
+    o.cancelled_at,o.cancelled_by_name,o.cancel_reason,o.updated_at,o.updated_by_name
   FROM forma_finance.sale_orders o
   UNION ALL
   SELECT s.id,s.sold_at::text,s.customer,''::varchar,s.notes,s.total_cents,s.total_cents,coalesce(a.actor_name,'')::varchar,s.created_at,false,null::varchar,
-    jsonb_build_array(jsonb_build_object('productId',s.product_id,'name',s.product_name,'color',s.product_color,'brand',s.product_brand,'unit',s.unit,'quantity',s.quantity,'totalCents',s.total_cents,'listPriceCents',null,'unitCost',s.unit_cost))
+    jsonb_build_array(jsonb_build_object('productId',s.product_id,'name',s.product_name,'size',s.size,'color',s.product_color,'brand',s.product_brand,'unit',s.unit,'quantity',s.quantity,'totalCents',s.total_cents,'listPriceCents',null,'unitCost',s.unit_cost)),
+    s.cancelled_at,null::varchar,''::varchar,null::timestamptz,null::varchar
   FROM forma_finance.sales s LEFT JOIN LATERAL (SELECT actor_name FROM forma_finance.activity_log WHERE entity='sales' AND entity_id=s.id AND operation='INSERT' ORDER BY id LIMIT 1) a ON true
   WHERE s.order_id IS NULL) x`;
 const mapOrder = o => ({id:o.id,soldAt:o.sold_at,customer:o.customer,paymentMethod:o.payment_method,notes:o.notes,totalCents:Number(o.total_cents),listTotalCents:Number(o.list_total_cents),sellerName:o.seller_name,createdAt:o.created_at,onCredit:o.on_credit,debtorStatus:o.debtor_status,
+  cancelledAt:o.cancelled_at??null,cancelledBy:o.cancelled_by_name??null,cancelReason:o.cancel_reason??'',updatedAt:o.updated_at??null,updatedBy:o.updated_by_name??null,
   items:(o.items||[]).map(i=>({productId:i.productId,name:i.name,size:i.size??null,color:i.color,brand:i.brand,unit:i.unit,quantity:Number(i.quantity),totalCents:Number(i.totalCents),listPriceCents:i.listPriceCents==null?null:Number(i.listPriceCents),unitCost:i.unitCost==null?null:Number(i.unitCost)}))});
-async function loadOrder(db,id){return mapOrder((await db.query(ordersSelect+' WHERE x.id=$1',[id])).rows[0]);}
+export async function loadOrder(db,id){return mapOrder((await db.query(ordersSelect+' WHERE x.id=$1',[id])).rows[0]);}
 
 export function createApp(pool, options = {}) {
   pool=actorPool(pool);
+  const isAdmin=()=>actors.getStore()?.role==='admin';
   const password = options.password ?? process.env.FINANCE_PASSWORD ?? '';
   const secure = options.secure ?? process.env.COOKIE_SECURE === 'true';
   const signingKey = options.signingKey ?? password;
@@ -217,18 +222,20 @@ export function createApp(pool, options = {}) {
     const month = typeof req.query.month === 'string' ? req.query.month : new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date());
     if (!/^\d{4}-\d{2}$/.test(month)) throw new ValidationError('Mês inválido.');
     const start = dateInput(month+'-01');
-    const { rows:[p] } = await pool.query(`SELECT COALESCE(sum(total_cents),0) total, count(*) count FROM forma_finance.entries WHERE purchased_at >= $1::date AND purchased_at < $1::date + interval '1 month'`,[start]);
+    const { rows:[p] } = await pool.query(`SELECT COALESCE(sum(total_cents),0) total, count(*) count FROM forma_finance.entries WHERE cancelled_at IS NULL AND purchased_at >= $1::date AND purchased_at < $1::date + interval '1 month'`,[start]);
     res.json({month,totalCents:Number(p.total),entryCount:Number(p.count)});
   });
   app.get('/api/entries', async (req,res) => {
     const params=[]; const filters=[];
+    // Compras canceladas só aparecem para o administrador, quando pedidas (status=all).
+    if (!(req.query.status==='all' && isAdmin())) filters.push('cancelled_at IS NULL');
     if (req.query.productId) { params.push(uuid(req.query.productId)); filters.push(`product_id=$${params.length}`); }
     for (const [key,op] of [['from','>='],['to','<=']]) if (req.query[key]) { params.push(dateInput(req.query[key])); filters.push(`purchased_at ${op} $${params.length}::date`); }
     if (req.query.from && req.query.to && req.query.from > req.query.to) throw new ValidationError('A data inicial deve ser anterior à final.');
     const page = Number(req.query.page ?? 1);
     if (!Number.isInteger(page) || page < 1 || page > 100000) throw new ValidationError('Página inválida.');
     const where = filters.length ? ' WHERE '+filters.join(' AND ') : '';
-    const {rows:[totals]} = await pool.query(`SELECT count(*) count, COALESCE(sum(total_cents),0) total FROM forma_finance.entries`+where,params);
+    const {rows:[totals]} = await pool.query(`SELECT count(*) count, COALESCE(sum(total_cents) FILTER (WHERE cancelled_at IS NULL),0) total FROM forma_finance.entries`+where,params);
     const {rows} = await pool.query(entrySelect+where+` ORDER BY purchased_at DESC,created_at DESC,id DESC LIMIT 20 OFFSET $${params.length+1}`,[...params,(page-1)*20]);
     res.json({entries:rows.map(mapEntry),count:Number(totals.count),totalCents:Number(totals.total),page,pages:Math.ceil(Number(totals.count)/20)});
   });
@@ -350,12 +357,16 @@ export function createApp(pool, options = {}) {
     if(from>to)throw new ValidationError('A data inicial deve ser anterior à final.');
     const page=Number(req.query.page??1);
     if(!Number.isInteger(page)||page<1||page>100000)throw new ValidationError('Página inválida.');
-    const {rows:[result]}=await pool.query(`WITH selected AS (${ordersSelect} WHERE x.sold_at::date BETWEEN $1::date AND $2::date),
+    // Vendas canceladas só aparecem para o administrador (status=all) e nunca entram nos totais.
+    const all=req.query.status==='all'&&isAdmin();
+    const search=typeof req.query.q==='string'&&req.query.q.trim()?'%'+req.query.q.trim().slice(0,80).replace(/[\\%_]/g,m=>'\\'+m)+'%':null;
+    const {rows:[result]}=await pool.query(`WITH selected AS (${ordersSelect} WHERE x.sold_at::date BETWEEN $1::date AND $2::date ${all?'':'AND x.cancelled_at IS NULL'}
+        AND ($4::text IS NULL OR x.customer ILIKE $4 OR x.items::text ILIKE $4)),
       page_rows AS (SELECT * FROM selected ORDER BY sold_at DESC,created_at DESC,id DESC LIMIT 20 OFFSET $3)
-      SELECT (SELECT count(*) FROM selected) count,(SELECT coalesce(sum(total_cents),0) FROM selected) total,
-        (SELECT coalesce(sum(s.total_cents-round(s.unit_cost*s.quantity*100)),0) FROM forma_finance.sales s WHERE s.sold_at BETWEEN $1::date AND $2::date AND s.unit_cost IS NOT NULL) profit,
-        (SELECT count(*) FROM forma_finance.sales s WHERE s.sold_at BETWEEN $1::date AND $2::date AND s.unit_cost IS NULL) without_cost,
-        coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.sold_at DESC,p.created_at DESC,p.id DESC) FROM page_rows p),'[]') items`,[from,to,(page-1)*20]);
+      SELECT (SELECT count(*) FROM selected) count,(SELECT coalesce(sum(total_cents) FILTER (WHERE cancelled_at IS NULL),0) FROM selected) total,
+        (SELECT coalesce(sum(s.total_cents-round(s.unit_cost*s.quantity*100)),0) FROM forma_finance.sales s WHERE s.sold_at BETWEEN $1::date AND $2::date AND s.unit_cost IS NOT NULL AND s.cancelled_at IS NULL) profit,
+        (SELECT count(*) FROM forma_finance.sales s WHERE s.sold_at BETWEEN $1::date AND $2::date AND s.unit_cost IS NULL AND s.cancelled_at IS NULL) without_cost,
+        coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.sold_at DESC,p.created_at DESC,p.id DESC) FROM page_rows p),'[]') items`,[from,to,(page-1)*20,search]);
     res.json({orders:result.items.map(mapOrder),count:Number(result.count),totalCents:Number(result.total),profitCents:Number(result.profit),itemsWithoutCost:Number(result.without_cost),page,pages:Math.ceil(Number(result.count)/20),from,to});
   });
   app.get('/api/movements',async(req,res)=>{
@@ -374,6 +385,7 @@ export function createApp(pool, options = {}) {
   });
   registerCashbook(app,pool);
   registerMoney(app,pool);
+  registerAdmin(app,pool);
   app.use('/api', (_req,res) => res.status(404).json({error:'Recurso não encontrado.'}));
   if (options.static !== false) app.use(express.static(fileURLToPath(new URL('../dist/',import.meta.url)), {setHeaders(res,path){if(path.endsWith('sw.js') || path.endsWith('index.html')) res.set('Cache-Control','no-cache');}}));
   app.use((error,_req,res,_next) => {

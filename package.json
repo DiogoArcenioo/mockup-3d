@@ -14,6 +14,7 @@
     "test:password": "node --env-file-if-exists=.env --test tests/password-settings.integration.mjs",
     "test:web": "node --env-file-if-exists=.env --test tests/auth-web.integration.mjs",
     "test:integration": "node scripts/test-integration.mjs",
+    "test:admin": "node --env-file-if-exists=.env --test tests/admin.integration.mjs",
     "test:finance": "node --env-file-if-exists=.env --test tests/cashbook.integration.mjs",
     "test:browser": "node --env-file-if-exists=.env scripts/check-finance-browser.mjs",
     "build:legacy": "tsc --noEmit && vite build && node scripts/build-pwa.mjs",

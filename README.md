@@ -77,6 +77,18 @@ Os testes de autenticação conferem hashes, login, cookies, autorização, cria
 
 O comando `test:browser` e os testes manuais antigos verificam o módulo financeiro isolado e o renderizador; não cobrem o novo login Next. A integração autenticada não registra o service worker antigo: páginas e dados da loja não são armazenados no cache offline.
 
+### Admin
+
+O menu **Admin** (só para administradores, em `/admin`) permite corrigir e cancelar o que foi registrado:
+
+- **Vendas**: cancelar ou editar cliente, data, forma de pagamento, devedor, observação e itens (trocar produto e tamanho, mudar quantidade e preço, adicionar ou remover itens). Cancelar devolve os produtos ao estoque e tira o valor do caixa; numa venda para devedor, a dívida (e o recebimento, se já pago) também sai.
+- **Compras**: cancelar ou editar produto, tamanho, quantidade, valor, data, fornecedor e observação. O estoque, o custo médio e o custo atual do produto são recalculados. Não é possível cancelar ou reduzir uma compra cujas unidades já foram vendidas, para o estoque não ficar negativo.
+- **Lançamentos**: cancelar ou editar despesas, pagamentos a sócios, entradas e ajustes (o tipo não muda).
+- **Devedores**: editar ou remover devedores lançados à mão e desfazer um recebimento registrado por engano. Os devedores que vieram de uma venda são alterados pela própria venda.
+- **Produtos**: excluir produtos cadastrados por engano, desde que não tenham compras nem vendas.
+
+Cada operação roda numa única transação, então estoque, extrato e relatórios mudam juntos. Nada é apagado: os registros cancelados ficam marcados com data, responsável e motivo, continuam visíveis no Admin e saem do extrato, dos relatórios, do lucro e do estoque. O Log do sistema mostra cada alteração e cada cancelamento.
+
 ## Produção
 
 ```powershell
@@ -108,7 +120,7 @@ O menu Financeiro tem uma tela Next própria, com abas Extrato, Compras, Sócios
 
 O extrato mostra saldo anterior, entradas e saídas no período, saldo final, saldo acumulado por lançamento e saldo atual até hoje (excluindo datas futuras). O filtro de tipo restringe a lista; os saldos gerais continuam considerando todos os tipos. O saldo parte de zero: para incluir valores anteriores, registre a diferença em um ajuste, considerando as compras e vendas já incluídas. Saídas e saldos negativos aparecem em vermelho.
 
-As alterações em produtos, cores, marcas, fotos, compras, vendas, estoque, lançamentos e usuários geram auditoria na mesma transação da operação. Alterações de senha registram o evento, nunca o hash ou a senha. A identidade do responsável usa configuração local à transação, sem contaminar conexões do pool. O histórico de atividades começa na ativação da migração; operações financeiras anteriores aparecem sem responsável identificado. Usuários autenticados têm acesso às informações; criação de usuários e troca de senha alheia continuam exclusivas do administrador. Não há edição ou exclusão de lançamentos pela API: correções podem ser registradas como ajuste com descrição e observação, preservando o histórico.
+As alterações em produtos, cores, marcas, fotos, compras, vendas, estoque, lançamentos e usuários geram auditoria na mesma transação da operação. Alterações de senha registram o evento, nunca o hash ou a senha. A identidade do responsável usa configuração local à transação, sem contaminar conexões do pool. O histórico de atividades começa na ativação da migração; operações financeiras anteriores aparecem sem responsável identificado. Usuários autenticados têm acesso às informações; criação de usuários e troca de senha alheia continuam exclusivas do administrador. Correções e cancelamentos ficam na tela **Admin**, exclusiva de administradores (veja abaixo).
 
 O teste `test:finance` valida os saldos, datas futuras, integração com estoque, seleção de sócio, auditoria e reenvio sem duplicação no PostgreSQL real, revertendo todos os dados ao final.
 

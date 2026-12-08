@@ -9,7 +9,8 @@ export type Product = {
 };
 export type CatalogItem = { id: string; name: string };
 export type OrderItem = { productId: string; name: string; size: string | null; color: string; brand: string; unit: Unit; quantity: number; totalCents: number; listPriceCents: number | null; unitCost: number | null };
-export type Order = { id: string; soldAt: string; customer: string; paymentMethod: '' | 'pix' | 'cash' | 'card'; notes: string; totalCents: number; listTotalCents: number; sellerName: string; createdAt: string; onCredit: boolean; debtorStatus: 'open' | 'paid' | 'cancelled' | null; items: OrderItem[] };
+export type Order = { id: string; soldAt: string; customer: string; paymentMethod: '' | 'pix' | 'cash' | 'card'; notes: string; totalCents: number; listTotalCents: number; sellerName: string; createdAt: string; onCredit: boolean; debtorStatus: 'open' | 'paid' | 'cancelled' | null; items: OrderItem[];
+  cancelledAt?: string | null; cancelledBy?: string | null; cancelReason?: string; updatedAt?: string | null; updatedBy?: string | null };
 export type OrdersPage = { orders: Order[]; count: number; totalCents: number; profitCents: number; itemsWithoutCost: number; page: number; pages: number };
 export type CartLine = { productId: string; size: string | null; quantity: number; priceCents: number };
 export type Cart = Record<string, CartLine>;

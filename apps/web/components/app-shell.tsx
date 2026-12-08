@@ -25,7 +25,7 @@ export function AppShell({ user, children }: { user: User; children: React.React
   },[menuOpen]);
   useEffect(()=>setMenuOpen(false),[pathname]);
   const closeSettings=()=>{setSettingsOpen(false);window.requestAnimationFrame(()=>profileButton.current?.focus());};
-  const links = [['/inicio', 'home', 'Início'], ['/estoque', 'box', 'Estoque'], ['/financeiro', 'wallet', 'Financeiro'], ['/mockup', 'mug', 'Studio 3D']];
+  const links = [['/inicio', 'home', 'Início'], ['/estoque', 'box', 'Estoque'], ['/financeiro', 'wallet', 'Financeiro'], ['/mockup', 'mug', 'Studio 3D'], ...(user.role === 'admin' ? [['/admin', 'shield', 'Admin']] : [])];
   async function logout() {
     setPending(true); setError('');
     try {

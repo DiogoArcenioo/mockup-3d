@@ -22,6 +22,22 @@ CREATE INDEX IF NOT EXISTS activity_log_entity ON forma_finance.activity_log(ent
 ALTER TABLE forma_finance.activity_log ADD COLUMN IF NOT EXISTS op_id uuid;
 CREATE INDEX IF NOT EXISTS activity_log_op ON forma_finance.activity_log(op_id);
 ALTER TABLE forma_finance.cash_transactions ADD COLUMN IF NOT EXISTS category varchar(30) NOT NULL DEFAULT '';
+-- Administração: cancelamentos ficam marcados (nunca apagados) e saem do caixa, do estoque e dos relatórios.
+ALTER TABLE forma_finance.sale_orders ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+ALTER TABLE forma_finance.sale_orders ADD COLUMN IF NOT EXISTS cancelled_by_name varchar(100);
+ALTER TABLE forma_finance.sale_orders ADD COLUMN IF NOT EXISTS cancel_reason varchar(300) NOT NULL DEFAULT '';
+ALTER TABLE forma_finance.sale_orders ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+ALTER TABLE forma_finance.sale_orders ADD COLUMN IF NOT EXISTS updated_by_name varchar(100);
+ALTER TABLE forma_finance.sales ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+ALTER TABLE forma_finance.entries ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+ALTER TABLE forma_finance.entries ADD COLUMN IF NOT EXISTS cancelled_by_name varchar(100);
+ALTER TABLE forma_finance.entries ADD COLUMN IF NOT EXISTS cancel_reason varchar(300) NOT NULL DEFAULT '';
+ALTER TABLE forma_finance.entries ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+ALTER TABLE forma_finance.cash_transactions ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+ALTER TABLE forma_finance.cash_transactions ADD COLUMN IF NOT EXISTS cancelled_by_name varchar(100);
+ALTER TABLE forma_finance.cash_transactions ADD COLUMN IF NOT EXISTS cancel_reason varchar(300) NOT NULL DEFAULT '';
+ALTER TABLE forma_finance.cash_transactions ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+ALTER TABLE forma_finance.debtors ADD COLUMN IF NOT EXISTS updated_at timestamptz;
 CREATE OR REPLACE FUNCTION forma_finance.record_activity() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE before_row jsonb; after_row jsonb; target_id uuid; action text := TG_OP;
 BEGIN
@@ -52,8 +68,8 @@ END $$;
 CREATE OR REPLACE VIEW forma_finance.cashbook AS
 SELECT e.id,'purchase'::text kind,e.purchased_at occurred_at,-e.total_cents amount_cents,
   ('Compra · '||e.product_name)::text description,e.supplier::text counterparty,e.notes::text notes,e.created_at,
-  null::uuid recipient_id,null::text paid_by,null::text category FROM forma_finance.entries e
-UNION ALL SELECT s.id,'sale',s.sold_at,s.total_cents,'Venda · '||s.product_name,s.customer,s.notes,s.created_at,null::uuid,null,null FROM forma_finance.sales s WHERE s.order_id IS NULL
-UNION ALL SELECT o.id,'sale',o.sold_at,o.total_cents,'Venda · '||o.summary,o.customer,o.notes,o.created_at,null::uuid,null,null FROM forma_finance.sale_orders o WHERE NOT o.on_credit
+  null::uuid recipient_id,null::text paid_by,null::text category FROM forma_finance.entries e WHERE e.cancelled_at IS NULL
+UNION ALL SELECT s.id,'sale',s.sold_at,s.total_cents,'Venda · '||s.product_name,s.customer,s.notes,s.created_at,null::uuid,null,null FROM forma_finance.sales s WHERE s.order_id IS NULL AND s.cancelled_at IS NULL
+UNION ALL SELECT o.id,'sale',o.sold_at,o.total_cents,'Venda · '||o.summary,o.customer,o.notes,o.created_at,null::uuid,null,null FROM forma_finance.sale_orders o WHERE NOT o.on_credit AND o.cancelled_at IS NULL
 UNION ALL SELECT d.id,'debt_payment',d.paid_at,d.total_cents,'Recebimento · '||d.name,d.name,d.notes,d.paid_registered_at,null::uuid,d.paid_by_name,null FROM forma_finance.debtors d WHERE d.status='paid'
-UNION ALL SELECT c.id,c.kind,c.occurred_at,c.amount_cents,c.description,coalesce(c.recipient_name,''),c.notes,c.created_at,c.recipient_id,null,nullif(c.category,'') FROM forma_finance.cash_transactions c;
+UNION ALL SELECT c.id,c.kind,c.occurred_at,c.amount_cents,c.description,coalesce(c.recipient_name,''),c.notes,c.created_at,c.recipient_id,null,nullif(c.category,'') FROM forma_finance.cash_transactions c WHERE c.cancelled_at IS NULL;
