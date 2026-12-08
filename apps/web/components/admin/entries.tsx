@@ -27,10 +27,10 @@ export function AdminEntries({ products, onChanged }: { products: Product[]; onC
     {list.last && <div className="fi-period"><div><span>Comprado (sem canceladas)</span><strong className="fi-out">{money(list.last.totalCents)}</strong></div><div><span>Registros</span><strong>{list.last.count}</strong></div><div /></div>}
     <ErrorText>{list.error}</ErrorText>
     {list.items && (list.items.length ? <div className="st-list">
-      {list.items.map(e => <button key={e.id} className={`st-row${e.cancelledAt ? ' ad-row-cancelled' : ''}`} onClick={() => setOpen(e)}>
+      {list.items.map(e => <button key={e.id} className={`st-row${e.cancelledAt ? ' ctl-row-cancelled' : ''}`} onClick={() => setOpen(e)}>
         <span className="st-order-icon"><Icon name="box" size={18} /></span>
         <span className="st-row-info">
-          <strong>{e.productName}{e.size ? ` ${e.size}` : ''}{e.cancelledAt ? <span className="st-badge ad-badge-cancel">Cancelada</span> : e.updatedAt && <span className="st-badge">Alterada</span>}</strong>
+          <strong>{e.productName}{e.size ? ` ${e.size}` : ''}{e.cancelledAt ? <span className="st-badge ctl-badge-cancel">Cancelada</span> : e.updatedAt && <span className="st-badge">Alterada</span>}</strong>
           <small>+{qty(e.quantity)} {units[e.unit]}{e.supplier ? ' · ' + e.supplier : ''}</small>
         </span>
         <span className="st-row-stock"><strong className="fi-out">−{money(e.totalCents)}</strong><small>{shortDate(e.purchasedAt)}</small></span>
@@ -52,7 +52,7 @@ export function AdminEntries({ products, onChanged }: { products: Product[]; onC
         ['Alterada em', open.updatedAt ? stamp(open.updatedAt) : null],
         ['Obs.', open.notes],
       ]} />
-      {!open.cancelledAt && <div className="st-two ad-actions"><button className="quiet ad-danger-text" onClick={() => { setCancelling(open); setOpen(null); }}><Icon name="close" size={16} /> Cancelar compra</button><button className="primary" onClick={() => { setEditing(open); setOpen(null); }}><Icon name="edit" size={16} /> Editar</button></div>}
+      {!open.cancelledAt && <div className="st-two ctl-actions"><button className="quiet ctl-danger-text" onClick={() => { setCancelling(open); setOpen(null); }}><Icon name="close" size={16} /> Cancelar compra</button><button className="primary" onClick={() => { setEditing(open); setOpen(null); }}><Icon name="edit" size={16} /> Editar</button></div>}
     </Sheet>}
     {editing && <EntryEditor entry={editing} products={products} onClose={() => setEditing(null)} onSaved={changed} />}
     {cancelling && <CancelSheet title="Cancelar compra" action="Cancelar compra" path={`admin/entries/${cancelling.id}/cancel`} onClose={() => setCancelling(null)} onDone={changed}

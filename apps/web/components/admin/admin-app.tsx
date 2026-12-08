@@ -20,11 +20,11 @@ export function AdminApp({ initialTab }: { initialTab: AdminTab }) {
   useEffect(loadProducts, [loadProducts]);
   function select(next: AdminTab) { setTab(next); try { history.replaceState(null, '', `/admin?aba=${next}`); } catch { /* ignore */ } }
 
-  return <main className="app-content st-page ad-page">
+  return <main className="app-content st-page ctl-page">
     <div className="eyebrow page-eyebrow">ADMINISTRAÇÃO</div>
     <h1 className="page-title">Corrigir e cancelar.</h1>
-    <p className="page-description ad-intro">Cada alteração atualiza o estoque e o financeiro na hora. Nada é apagado: o que for cancelado continua visível aqui e tudo fica registrado no Log do sistema com seu nome.</p>
-    <nav className="st-tabs ad-tabs" aria-label="Administração">
+    <p className="page-description ctl-intro">Cada alteração atualiza o estoque e o financeiro na hora. Nada é apagado: o que for cancelado continua visível aqui e tudo fica registrado no Log do sistema com seu nome.</p>
+    <nav className="st-tabs ctl-tabs" aria-label="Administração">
       {tabs.map(([id, label, icon]) => <button key={id} aria-pressed={tab === id} onClick={() => select(id)}><Icon name={icon} size={18} /><span>{label}</span></button>)}
     </nav>
     {error && <div className="st-error" role="alert">{error} <button className="quiet" onClick={loadProducts}>Tentar de novo</button></div>}

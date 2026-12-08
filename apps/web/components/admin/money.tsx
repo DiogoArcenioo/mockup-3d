@@ -27,10 +27,10 @@ export function AdminTransactions({ onChanged }: { onChanged: () => void }) {
     <Chips label="Período" value={period} onChange={setPeriod} options={periodOptions} />
     <ErrorText>{list.error}</ErrorText>
     {list.items && (list.items.length ? <div className="st-list">
-      {list.items.map(t => <button key={t.id} className={`st-row${t.cancelledAt ? ' ad-row-cancelled' : ''}`} onClick={() => setOpen(t)}>
+      {list.items.map(t => <button key={t.id} className={`st-row${t.cancelledAt ? ' ctl-row-cancelled' : ''}`} onClick={() => setOpen(t)}>
         <span className={`st-order-icon ${t.amountCents < 0 ? 'fi-icon-out' : 'fi-icon-in'}`}><Icon name={t.kind === 'partner_payment' ? 'users' : t.kind === 'adjustment' ? 'tag' : t.kind === 'income' ? 'plus' : 'wallet'} size={17} /></span>
         <span className="st-row-info">
-          <strong>{t.kind === 'partner_payment' ? t.recipientName : t.description}{t.cancelledAt ? <span className="st-badge ad-badge-cancel">Cancelado</span> : t.updatedAt && <span className="st-badge">Alterado</span>}</strong>
+          <strong>{t.kind === 'partner_payment' ? t.recipientName : t.description}{t.cancelledAt ? <span className="st-badge ctl-badge-cancel">Cancelado</span> : t.updatedAt && <span className="st-badge">Alterado</span>}</strong>
           <small>{kindLabel[t.kind]}{t.category ? ' · ' + t.category : ''}{t.actorName ? ' · ' + t.actorName.split(' ')[0] : ''}</small>
         </span>
         <span className="st-row-stock"><strong className={t.amountCents < 0 ? 'fi-out' : 'fi-in'}>{t.amountCents < 0 ? '−' : '+'}{money(Math.abs(t.amountCents))}</strong><small>{shortDate(t.occurredAt)}</small></span>
@@ -52,7 +52,7 @@ export function AdminTransactions({ onChanged }: { onChanged: () => void }) {
         ['Alterado em', open.updatedAt ? stamp(open.updatedAt) : null],
         ['Obs.', open.notes],
       ]} />
-      {!open.cancelledAt && <div className="st-two ad-actions"><button className="quiet ad-danger-text" onClick={() => { setCancelling(open); setOpen(null); }}><Icon name="close" size={16} /> Cancelar</button><button className="primary" onClick={() => { setEditing(open); setOpen(null); }}><Icon name="edit" size={16} /> Editar</button></div>}
+      {!open.cancelledAt && <div className="st-two ctl-actions"><button className="quiet ctl-danger-text" onClick={() => { setCancelling(open); setOpen(null); }}><Icon name="close" size={16} /> Cancelar</button><button className="primary" onClick={() => { setEditing(open); setOpen(null); }}><Icon name="edit" size={16} /> Editar</button></div>}
     </Sheet>}
     {editing && <TransactionEditor item={editing} onClose={() => setEditing(null)} onSaved={changed} />}
     {cancelling && <CancelSheet title="Cancelar lançamento" action="Cancelar lançamento" path={`admin/transactions/${cancelling.id}/cancel`} onClose={() => setCancelling(null)} onDone={changed}
@@ -132,7 +132,7 @@ export function AdminDebtors({ onChanged }: { onChanged: () => void }) {
         {d.items && <div className="fi-debtor-items">{d.items.split('\n').filter(Boolean).slice(0, 4).map((l, i) => <span key={i}>{l}</span>)}</div>}
         <div className="fi-debtor-actions">
           {status === 'paid' && <button className="quiet" onClick={() => setConfirm({ debtor: d, action: 'unpay' })}>Desfazer recebimento</button>}
-          {!d.fromSale && <button className="quiet ad-danger-text" onClick={() => setConfirm({ debtor: d, action: 'cancel' })}>Remover</button>}
+          {!d.fromSale && <button className="quiet ctl-danger-text" onClick={() => setConfirm({ debtor: d, action: 'cancel' })}>Remover</button>}
           {!d.fromSale && status === 'open' && <button className="primary" onClick={() => setEditing(d)}><Icon name="edit" size={16} /> Editar</button>}
           {d.fromSale && status === 'open' && <small className="st-muted">Altere ou cancele pela aba Vendas</small>}
         </div>
@@ -197,7 +197,7 @@ export function AdminProducts({ products, onChanged }: { products: Product[]; on
       {list.map(p => <div key={p.id} className="st-row st-row-static">
         <Thumb product={p} size={40} />
         <span className="st-row-info"><strong>{p.name}</strong><small>{[variant(p), `${qty(p.stock)} ${units[p.unit]}`].filter(Boolean).join(' · ')}</small></span>
-        <button className="st-icon-btn ad-danger-text" onClick={() => setRemoving(p)} aria-label={`Excluir ${p.name}`}><Icon name="close" size={18} /></button>
+        <button className="st-icon-btn ctl-danger-text" onClick={() => setRemoving(p)} aria-label={`Excluir ${p.name}`}><Icon name="close" size={18} /></button>
       </div>)}
       {!list.length && <p className="st-muted">Nenhum produto encontrado.</p>}
     </div>

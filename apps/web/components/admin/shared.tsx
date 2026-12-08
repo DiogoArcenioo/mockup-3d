@@ -30,7 +30,7 @@ export function usePaged<T, R extends { pages: number }>(path: string | null, pi
 
 export function CancelledNote({ item }: { item: Cancelled }) {
   if (!item.cancelledAt) return null;
-  return <div className="ad-cancelled">
+  return <div className="ctl-cancelled">
     <Icon name="close" size={16} />
     <span>Cancelado em {stamp(item.cancelledAt)}{item.cancelledBy ? ` por ${item.cancelledBy}` : ''}{item.cancelReason ? <><br /><em>{item.cancelReason}</em></> : null}</span>
   </div>;
@@ -48,7 +48,7 @@ export function CancelSheet({ title, effects, action, path, onClose, onDone }: {
     finally { setPending(false); }
   }
   return <Sheet title={title} onClose={onClose} busy={pending}>
-    <ul className="ad-effects">{effects.map(e => <li key={e}><Icon name="check" size={15} />{e}</li>)}</ul>
+    <ul className="ctl-effects">{effects.map(e => <li key={e}><Icon name="check" size={15} />{e}</li>)}</ul>
     <label className="st-field"><span>Motivo <small className="st-optional">opcional</small></span><input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} placeholder="Ex.: Cliente desistiu" /></label>
     <ErrorText>{error}</ErrorText>
     <div className="st-two"><button className="quiet" onClick={onClose} disabled={pending}>Voltar</button><button className="primary fi-danger" onClick={() => void confirm()} disabled={pending}>{pending ? 'Cancelando…' : action}</button></div>
@@ -76,5 +76,5 @@ export function ProductPicker({ products, onPick, resaleOnly }: { products: Prod
 }
 
 export function Detail({ rows }: { rows: [string, React.ReactNode][] }) {
-  return <div className="ad-detail">{rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => <div key={k}><span>{k}</span><span>{v}</span></div>)}</div>;
+  return <div className="ctl-detail">{rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => <div key={k}><span>{k}</span><span>{v}</span></div>)}</div>;
 }

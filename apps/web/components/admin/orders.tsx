@@ -25,10 +25,10 @@ export function AdminOrders({ products, onChanged }: { products: Product[]; onCh
     {list.last && <div className="fi-period"><div><span>Vendido (sem canceladas)</span><strong>{money(list.last.totalCents)}</strong></div><div><span>Lucro estimado</span><strong>{money(list.last.profitCents)}</strong></div><div><span>Registros</span><strong>{list.last.count}</strong></div></div>}
     <ErrorText>{list.error}</ErrorText>
     {list.items && (list.items.length ? <div className="st-list">
-      {list.items.map(o => <button key={o.id} className={`st-row${o.cancelledAt ? ' ad-row-cancelled' : ''}`} onClick={() => setOpen(o)}>
+      {list.items.map(o => <button key={o.id} className={`st-row${o.cancelledAt ? ' ctl-row-cancelled' : ''}`} onClick={() => setOpen(o)}>
         <span className="st-order-icon"><Icon name="cart" size={18} /></span>
         <span className="st-row-info">
-          <strong>{o.customer || 'Cliente não informado'}{o.cancelledAt ? <span className="st-badge ad-badge-cancel">Cancelada</span> : o.onCredit && <span className={`st-badge ${o.debtorStatus === 'paid' ? 'st-badge-ok' : 'st-badge-warn'}`}>{o.debtorStatus === 'paid' ? 'Pago' : 'Devedor'}</span>}{o.updatedAt && !o.cancelledAt && <span className="st-badge">Alterada</span>}</strong>
+          <strong>{o.customer || 'Cliente não informado'}{o.cancelledAt ? <span className="st-badge ctl-badge-cancel">Cancelada</span> : o.onCredit && <span className={`st-badge ${o.debtorStatus === 'paid' ? 'st-badge-ok' : 'st-badge-warn'}`}>{o.debtorStatus === 'paid' ? 'Pago' : 'Devedor'}</span>}{o.updatedAt && !o.cancelledAt && <span className="st-badge">Alterada</span>}</strong>
           <small>{o.items.map(i => `${qty(i.quantity)}× ${i.name}${i.size ? ' ' + i.size : ''}`).join(', ')}</small>
         </span>
         <span className="st-row-stock"><strong>{money(o.totalCents)}</strong><small>{shortDate(o.soldAt)}</small></span>
@@ -53,7 +53,7 @@ function OrderDetail({ order: o, onClose, onEdit, onCancel }: { order: Order; on
   return <Sheet title={o.customer || 'Venda'} onClose={onClose}>
     <CancelledNote item={o} />
     <div className="st-lines">
-      {o.items.map((i, n) => <div key={n} className="ad-item"><span>{qty(i.quantity)}× {i.name}{i.size ? ` ${i.size}` : ''}{i.color ? ` · ${i.color}` : ''}</span><strong>{money(i.totalCents)}</strong></div>)}
+      {o.items.map((i, n) => <div key={n} className="ctl-item"><span>{qty(i.quantity)}× {i.name}{i.size ? ` ${i.size}` : ''}{i.color ? ` · ${i.color}` : ''}</span><strong>{money(i.totalCents)}</strong></div>)}
     </div>
     <Detail rows={[
       ['Total', <strong key="t">{money(o.totalCents)}</strong>],
@@ -65,7 +65,7 @@ function OrderDetail({ order: o, onClose, onEdit, onCancel }: { order: Order; on
       ['Alterada', o.updatedAt ? `${stamp(o.updatedAt)}${o.updatedBy ? ' por ' + o.updatedBy : ''}` : null],
       ['Obs.', o.notes],
     ]} />
-    {!o.cancelledAt && <div className="st-two ad-actions"><button className="quiet ad-danger-text" onClick={onCancel}><Icon name="close" size={16} /> Cancelar venda</button><button className="primary" onClick={onEdit}><Icon name="edit" size={16} /> Editar</button></div>}
+    {!o.cancelledAt && <div className="st-two ctl-actions"><button className="quiet ctl-danger-text" onClick={onCancel}><Icon name="close" size={16} /> Cancelar venda</button><button className="primary" onClick={onEdit}><Icon name="edit" size={16} /> Editar</button></div>}
   </Sheet>;
 }
 
@@ -141,15 +141,15 @@ function OrderEditor({ order, products, onClose, onSaved }: { order: Order; prod
             <Stepper label="Quantidade" value={l.quantity} min={0} max={max} onChange={v => update(l.key, { quantity: v })} decimals={p ? p.unit !== 'un' : false} />
             <div className="st-line-price"><MoneyInput label="Preço por unidade" value={l.priceCents} onChange={v => update(l.key, { priceCents: v ?? 0 })} /><small>por unidade</small></div>
           </div>
-          <div className="ad-line-actions">
+          <div className="ctl-line-actions">
             <small>{qty(max)} disponível(is)</small>
             <button type="button" className="st-link" onClick={() => setPicking(l.key)}>Trocar produto</button>
-            <button type="button" className="st-link ad-danger-text" onClick={() => setLines(ls => ls.filter(x => x.key !== l.key))}>Remover</button>
+            <button type="button" className="st-link ctl-danger-text" onClick={() => setLines(ls => ls.filter(x => x.key !== l.key))}>Remover</button>
           </div>
         </div>;
       })}
     </div>
-    <button type="button" className="quiet st-block ad-add" onClick={() => setPicking('new')}><Icon name="plus" size={16} /> Adicionar produto</button>
+    <button type="button" className="quiet st-block ctl-add" onClick={() => setPicking('new')}><Icon name="plus" size={16} /> Adicionar produto</button>
     <label className={`st-check${onCredit ? ' st-check-on' : ''}`}>
       <input type="checkbox" checked={onCredit} onChange={e => setOnCredit(e.target.checked)} />
       <span><strong>Devedor</strong><small>O cliente ainda não pagou</small></span>
